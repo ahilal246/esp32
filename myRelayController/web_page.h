@@ -144,7 +144,7 @@ $("form").addEventListener("submit", async e => {
     answer = {ok: false, error: "no connection to the ESP32"};
   }
   if (answer.ok) {
-    lock("Saved! The relays now follow these times. The setup WiFi switches off now.", "good");
+    lock("Saved! The relays now follow these times. The ESP32 switches its WiFi off now.", "good");
   } else {
     $("done").disabled = false;
     say("Not saved: " + answer.error, "bad");
@@ -163,7 +163,7 @@ async function toggle(r) {
 
 // ---- Live status from the ESP32 --------------------------------
 function clockNote(s) {
-  if (s.clock === "unknown") return "Getting the time from the internet...";
+  if (s.clock === "unknown") return `Getting the time from the internet. Without internet the clock starts at ${s.start}.`;
   if (s.clock === "no-internet") return `No internet: the clock started at ${s.start} when the ESP32 was switched on.`;
   const [h, m] = s.time.split(":").map(Number), d = new Date();
   let diff = Math.abs(h * 60 + m - (d.getHours() * 60 + d.getMinutes()));
@@ -193,7 +193,7 @@ function show(s) {
 }
 
 function tick() {
-  const note = failures >= 3 ? "No connection to the ESP32. Is this phone still on its WiFi?"
+  const note = failures >= 3 ? "No connection to the ESP32. Trying again..."
              : last ? clockNote(last) : "";
   $("note").textContent = note;
   $("note").hidden = !note;
@@ -201,7 +201,7 @@ function tick() {
   const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   $("left").textContent = left;
   $("fill").style.width = (100 * (total - left) / total) + "%";
-  if (left === 0) lock("Setup time is over and the setup WiFi is off. " +
+  if (left === 0) lock("Setup time is over and the ESP32's WiFi is off. " +
                        "Switch the ESP32 off and on again to change the times.");
 }
 

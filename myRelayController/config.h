@@ -5,11 +5,15 @@
 
 #include <Arduino.h>
 
-// ---- 1. Your home WiFi (only used to read the time) --------
-// The ESP32 gets the clock from the internet through this WiFi.
-// No internet? Leave WIFI_NAME as "" and the clock starts at 12:00.
-#define WIFI_NAME      "your-wifi-name"
-#define WIFI_PASSWORD  "your-wifi-password"
+// ---- 1. Your phone's hotspot -------------------------------
+// For SETUP_SECONDS after power-on the ESP32 joins this hotspot.
+// Through it the ESP32 gets the time from the internet, and you open
+// the setup page on your phone (the address is shown on the OLED).
+// The hotspot must use 2.4 GHz: on an iPhone turn on
+// "Maximize Compatibility", on Android choose the 2.4 GHz band.
+#define PHONE_HOTSPOT_NAME      "your-phone-hotspot"
+#define PHONE_HOTSPOT_PASSWORD  "your-hotspot-password"
+#define SETUP_SECONDS           200
 
 // ---- 2. Your time zone -------------------------------------
 // Internet time is UTC; this turns it into your local time.
@@ -23,14 +27,7 @@
 // Other places: search the web for "POSIX TZ string" + your city.
 #define TIME_ZONE      "UTC0"
 
-// ---- 3. Setup website --------------------------------------
-// For SETUP_SECONDS after power-on the ESP32 makes its own WiFi.
-// Join it with your phone and the page opens (or go to 192.168.4.1).
-#define HOTSPOT_NAME      "RelayController"
-#define HOTSPOT_PASSWORD  "relay1234"   // 8 to 63 characters
-#define SETUP_SECONDS     200
-
-// ---- 4. Pins -----------------------------------------------
+// ---- 3. Pins -----------------------------------------------
 // Relay board IN1, IN2, IN3, IN4
 static const uint8_t RELAY_PINS[4]  = {32, 33, 25, 26};
 // Push buttons: one leg to the pin, the other leg to GND
@@ -38,6 +35,7 @@ static const uint8_t BUTTON_PINS[4] = {19, 18, 17, 16};
 
 // Most relay boards switch ON when their IN pin is LOW.
 // If your relays are ON when the screen says OFF, set this to false.
+// Driving bare relays through NPN transistors? Then set it to false.
 #define RELAY_ON_WHEN_LOW  true
 
 // OLED SSD1306 128x64, I2C
@@ -45,13 +43,10 @@ static const uint8_t BUTTON_PINS[4] = {19, 18, 17, 16};
 #define OLED_SCL      22
 #define OLED_ADDRESS  0x3C   // a few screens use 0x3D
 
-// ---- 5. Clock ----------------------------------------------
-// Time the clock starts at when there is no internet.
+// ---- 4. Clock ----------------------------------------------
+// No internet time by the end of the setup time? Then the clock runs
+// as if it had been this time when the ESP32 was switched on.
 #define NO_INTERNET_HOUR    12
 #define NO_INTERNET_MINUTE  0
-// Read the internet time again every TIME_UPDATE_HOURS (0 = only at
-// power-on). Without internet it tries every NO_INTERNET_RETRY_MINUTES.
-#define TIME_UPDATE_HOURS          24
-#define NO_INTERNET_RETRY_MINUTES  10
 #define TIME_SERVER_1  "pool.ntp.org"
 #define TIME_SERVER_2  "time.google.com"

@@ -1,7 +1,6 @@
 #include "setup_portal.h"
 
 #include <Arduino.h>
-#include <DNSServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include "config.h"
@@ -9,15 +8,16 @@
 #include "time_keeper.h"
 #include "web_page.h"
 
-static_assert(sizeof(HOTSPOT_PASSWORD) - 1 >= 8 && sizeof(HOTSPOT_PASSWORD) - 1 <= 63,
-              "config.h: HOTSPOT_PASSWORD needs 8 to 63 characters");
+static_assert(sizeof(PHONE_HOTSPOT_PASSWORD) == 1 ||
+                  (sizeof(PHONE_HOTSPOT_PASSWORD) - 1 >= 8 && sizeof(PHONE_HOTSPOT_PASSWORD) - 1 <= 63),
+              "config.h: PHONE_HOTSPOT_PASSWORD needs 8 to 63 characters");
 static_assert(SETUP_SECONDS >= 10 && SETUP_SECONDS <= 3600, "config.h: SETUP_SECONDS is 10..3600");
 
 static const unsigned long CLOSE_AFTER_DONE_MS = 1500;
 
 static WebServer server(80);
-static DNSServer dns;
 static bool isOpen = false;
+static bool onPhone = false;   // on the phone's hotspot right now
 static bool saved = false;
 static unsigned long openedAt = 0;
 static unsigned long savedAt = 0;
@@ -122,8 +122,7 @@ static void saveTimes() {
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
-// Any other address. Phones open a test page right after joining a WiFi;
-// sending them to our page makes the setup page pop up by itself.
+// Any other address on the ESP32 leads to the setup page.
 static void sendToPage() {
   server.sendHeader("Location", "http://" + server.client().localIP().toString() + "/", true);
   server.send(302, "text/plain", "");
@@ -131,20 +130,23 @@ static void sendToPage() {
 
 static void closePortal(const char* why) {
   server.stop();
-  dns.stop();
-  if (WiFi.getMode() & WIFI_MODE_AP) WiFi.softAPdisconnect(true);
+  if (WiFi.getMode() & WIFI_MODE_STA) WiFi.disconnect(true);   // leave the hotspot, WiFi off
   isOpen = false;
-  Serial.printf("Setup website closed (%s), its WiFi is off\n", why);
+  onPhone = false;
+  Serial.printf("Setup over (%s), WiFi is off\n", why);
 }
 
 // ---- Public functions ---------------------------------------
 
 void portalBegin() {
-  WiFi.persistent(false);   // do not write the WiFi settings to flash every time
-  if (!WiFi.softAP(HOTSPOT_NAME, HOTSPOT_PASSWORD)) {
-    Serial.println("Could not start the setup WiFi!");
+  if (strlen(PHONE_HOTSPOT_NAME) == 0) {
+    Serial.println("PHONE_HOTSPOT_NAME is empty in config.h: no setup, WiFi stays off");
+    return;
   }
-  dns.start(53, "*", WiFi.softAPIP());   // every web address leads to this ESP32
+  WiFi.persistent(false);   // do not write the WiFi settings to flash every time
+  // Join the phone's hotspot. If it is not there yet, the ESP32 keeps
+  // trying by itself, so the hotspot can be switched on a bit later.
+  WiFi.begin(PHONE_HOTSPOT_NAME, PHONE_HOTSPOT_PASSWORD);
 
   server.on("/", HTTP_GET, sendPage);
   server.on("/state", HTTP_GET, sendState);
@@ -156,15 +158,22 @@ void portalBegin() {
 
   isOpen = true;
   openedAt = millis();
-  Serial.printf("Setup website for %d s: join WiFi \"%s\" (password \"%s\"), open http://%s\n",
-                SETUP_SECONDS, HOTSPOT_NAME, HOTSPOT_PASSWORD,
-                WiFi.softAPIP().toString().c_str());
+  Serial.printf("Setup for %d s: looking for the phone hotspot \"%s\"\n", SETUP_SECONDS,
+                PHONE_HOTSPOT_NAME);
 }
 
 void portalLoop() {
   if (!isOpen) return;
-  dns.processNextRequest();
   server.handleClient();
+
+  bool joined = (WiFi.status() == WL_CONNECTED);
+  if (joined && !onPhone) {
+    Serial.printf("Joined the phone hotspot: open http://%s on your phone\n",
+                  WiFi.localIP().toString().c_str());
+  } else if (!joined && onPhone) {
+    Serial.println("Lost the phone hotspot, trying to join again...");
+  }
+  onPhone = joined;
 
   if (saved && millis() - savedAt >= CLOSE_AFTER_DONE_MS) {
     closePortal("Done pressed");
@@ -174,6 +183,8 @@ void portalLoop() {
 }
 
 bool portalIsOpen() { return isOpen; }
+
+bool portalOnPhone() { return onPhone; }
 
 unsigned long portalSecondsPassed() {
   unsigned long seconds = (millis() - openedAt) / 1000;

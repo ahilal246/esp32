@@ -6,13 +6,12 @@
 //    timeNow(h, m, s);     the current time; false while not known yet
 //    timeFromInternet();   true  = time came from the internet
 //                          false = no internet, clock started at 12:00
-//    timeUpdating();       true while it is reading the internet time
 //
-//  Right after power-on it joins your home WiFi (config.h), reads the
-//  time from the internet and switches that WiFi off again. If that
-//  does not work within 30 s, the clock starts at 12:00 instead.
-//  It reads the time again every TIME_UPDATE_HOURS, or every
-//  NO_INTERNET_RETRY_MINUTES while it has no internet time.
+//  As soon as the ESP32 is on your phone's hotspot (setup time), it
+//  asks a time server on the internet, and again every 10 s until one
+//  answers. If the setup time ends without internet time, the clock
+//  runs as if it had been 12:00 at power-on.
+//  After the setup time the ESP32 keeps the time by itself.
 // ============================================================
 #pragma once
 
@@ -21,4 +20,3 @@ void timeLoop();
 
 bool timeNow(int& hour, int& minute, int& second);
 bool timeFromInternet();
-bool timeUpdating();

@@ -51,7 +51,7 @@ static void drawRelayBox(int n, int x, int y, int w, int h, const char* line1, c
   screen.setTextColor(SSD1306_WHITE);
 }
 
-// ---- Setup time: 0..200 s, WiFi name, password, address -------
+// ---- Setup time: 0..200 s, phone hotspot, page address ---------
 static void drawSetupScreen() {
   unsigned long passed = portalSecondsPassed();
   char text[32];
@@ -65,14 +65,20 @@ static void drawSetupScreen() {
   screen.fillRect(2, 12, (int)(124 * passed / SETUP_SECONDS), 2, SSD1306_WHITE);
 
   screen.setCursor(0, 20);
-  screen.print("WiFi: ");
-  screen.print(HOTSPOT_NAME);
-  screen.setCursor(0, 30);
-  screen.print("Pass: ");
-  screen.print(HOTSPOT_PASSWORD);
-  screen.setCursor(0, 40);
-  screen.print("Open: ");
-  screen.print(WiFi.softAPIP());
+  if (strlen(PHONE_HOTSPOT_NAME) <= 14) screen.print("Phone: ");   // long names: name only
+  screen.print(PHONE_HOTSPOT_NAME);
+  if (portalOnPhone()) {
+    screen.setCursor(0, 30);
+    screen.print("Open: ");                  // the address of the setup page
+    screen.print(WiFi.localIP());
+    screen.setCursor(0, 40);
+    screen.print(timeFromInternet() ? "Time: from internet" : "Time: getting...");
+  } else {
+    screen.setCursor(0, 30);
+    screen.print("Turn its hotspot on");
+    screen.setCursor(0, 40);
+    screen.print("Searching...");
+  }
 
   clockText(text, sizeof(text));
   screen.setCursor(0, 55);
@@ -88,9 +94,9 @@ static void drawRunScreen() {
   char text[32];
 
   screen.setCursor(0, 0);
-  if (timeUpdating()) screen.print("Getting internet time");
-  else if (timeFromInternet()) screen.print("Internet time");
-  else {
+  if (timeFromInternet()) {
+    screen.print("Internet time");
+  } else {
     snprintf(text, sizeof(text), "No internet (%02d:%02d)", NO_INTERNET_HOUR, NO_INTERNET_MINUTE);
     screen.print(text);
   }
